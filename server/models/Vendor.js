@@ -1,0 +1,86 @@
+const mongoose = require('mongoose');
+
+const VendorSchema = new mongoose.Schema(
+  {
+    name: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    ownerName: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    phone: {
+      type: String,
+      required: true,
+      unique: true,
+      trim: true,
+    },
+    email: {
+      type: String,
+      unique: true,
+      sparse: true,
+      lowercase: true,
+      trim: true,
+    },
+    passwordHash: {
+      type: String,
+      required: true,
+    },
+    category: {
+      type: String,
+      required: true,
+      enum: ['food', 'vegetables', 'snacks', 'beverages', 'other'],
+      default: 'food',
+    },
+    description: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+    },
+    upiId: {
+      type: String,
+      trim: true,
+    },
+    latitude: {
+      type: Number,
+    },
+    longitude: {
+      type: Number,
+    },
+    city: {
+      type: String,
+      trim: true,
+    },
+    state: {
+      type: String,
+      trim: true,
+    },
+    isOpen: {
+      type: Boolean,
+      default: true,
+    },
+    photoUrl: {
+      type: String,
+    },
+  },
+  { timestamps: true }
+);
+
+// Virtual: public profile without passwordHash
+VendorSchema.virtual('publicProfile').get(function () {
+  const obj = this.toObject();
+  delete obj.passwordHash;
+  return obj;
+});
+
+// Strip passwordHash from all JSON serialisation
+VendorSchema.methods.toJSON = function () {
+  const obj = this.toObject();
+  delete obj.passwordHash;
+  return obj;
+};
+
+module.exports = mongoose.model('Vendor', VendorSchema);
