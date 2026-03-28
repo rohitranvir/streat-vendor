@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # VendorConnect India 🇮🇳 🥘
 *A Digital Ecosystem for Indian Street Vendors & Food Stalls*
 
