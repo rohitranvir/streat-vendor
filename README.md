@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # VendorConnect India 🇮🇳 🥘
 *A Digital Ecosystem for Indian Street Vendors & Food Stalls*
 
@@ -83,3 +84,9 @@ This project is fully structured for simple monorepo deployments!
 
 ---
 *Built perfectly for the Hackathon.*
+=======
+# street-vendor-digital-shop-builder
+
+Street Vendor Digital Shop Builder lets vendors create digital shops, add menus, and accept UPI payments while customers find nearby vendors and order easily.
+
+>>>>>>> f6a5d7c310e33733e2b7527997d386d36fb6ccde
