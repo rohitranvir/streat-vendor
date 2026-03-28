@@ -15,28 +15,17 @@ connectDB();
 const app = express();
 
 // ─── CORS ─────────────────────────────────────────────────────────────────────
-const allowedOrigins = [
-  process.env.CLIENT_URL,                                    // set in Render dashboard
-  'https://street-vendor-digital-shop-builder.vercel.app',  // Vercel production
-  'http://localhost:5173',                                    // Vite dev
-  'http://localhost:5174',                                    // Vite dev (alt port)
-].filter(Boolean); // remove undefined/null in case CLIENT_URL is not set
+app.use(cors({
+  origin: [
+    'https://street-vendor-digital-shop-builder.vercel.app',
+    'http://localhost:5173',
+    'http://localhost:3000'
+  ],
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization']
+}));
 
-app.use(
-  cors({
-    origin: (origin, callback) => {
-      // allow requests with no origin (curl, Postman, mobile apps)
-      if (!origin) return callback(null, true);
-      if (allowedOrigins.includes(origin)) return callback(null, true);
-      return callback(new Error(`CORS: Origin ${origin} not allowed`));
-    },
-    credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
-  })
-);
-
-// Handle pre-flight OPTIONS for all routes
 app.options('*', cors());
 
 // ─── Body Parsers ─────────────────────────────────────────────────────────────
