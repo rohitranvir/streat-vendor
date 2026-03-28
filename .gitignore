@@ -9,8 +9,8 @@ npm-debug.log
 .env.production
 
 # Build outputs
-/frontend/client/dist/
-/frontend/client/build/
+/frontend/dist/
+/frontend/build/
 /server/dist/
 
 # Operating System files
