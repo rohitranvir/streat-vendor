@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import axios from 'axios';
-import { API_URL } from '../config/api';
+import api from '../lib/api';
 import { useNavigate, Link } from 'react-router-dom';
 import { LogIn, Phone, Lock, ArrowRight } from 'lucide-react';
 
@@ -21,10 +21,9 @@ export default function LoginPage() {
 
     // Debug: log exactly what is being sent
     console.log('LOGIN PAYLOAD:', payload);
-    console.log('API_URL resolved to:', API_URL);
 
     try {
-      const res = await axios.post(`${API_URL}/api/auth/login`, payload);
+      const res = await api.post('/api/auth/login', payload);
       console.log('LOGIN SUCCESS:', res.data);
 
       const { token, vendor } = res.data.data;
