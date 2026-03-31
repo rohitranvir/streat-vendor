@@ -10,15 +10,18 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (token && vendorId) {
-      api.get(`/api/vendors/${vendorId}`)
-        .then(res => setUser(res.data.data.vendor))
+    if (token) {
+      api.get('/api/auth/me')
+        .then(res => {
+          setUser(res.data.data.vendor);
+          setVendorId(res.data.data.vendor._id);
+        })
         .catch(() => logout())
         .finally(() => setLoading(false));
     } else {
       setLoading(false);
     }
-  }, [token, vendorId]);
+  }, [token]);
 
   const login = async (phone, password) => {
     const res = await api.post('/api/auth/login', { phone, password });

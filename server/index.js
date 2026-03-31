@@ -2,6 +2,8 @@ require('dotenv').config();
 
 const express = require('express');
 const cors = require('cors');
+const helmet = require('helmet');
+const { rateLimit } = require('express-rate-limit');
 const connectDB = require('./config/db');
 const authRoutes = require('./routes/authRoutes');
 const vendorRoutes = require('./routes/vendorRoutes');
@@ -13,20 +15,44 @@ connectDB();
 
 // ─── Create Express App ───────────────────────────────────────────────────────
 const app = express();
+const isDev = process.env.NODE_ENV === 'development';
+
+// ─── Security Middleware ──────────────────────────────────────────────────────
+app.use(helmet({ crossOriginResourcePolicy: false }));
+
+// ─── Rate Limiting ────────────────────────────────────────────────────────────
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: process.env.NODE_ENV === 'production' ? 10 : 9999, // 10 in prod, unlimited in dev
+  skip: (req) => {
+    // Skip rate limiting for localhost during development
+    const isLocalhost = req.ip === '127.0.0.1' || 
+                       req.ip === '::1' ||
+                       req.hostname === 'localhost';
+    const isDevelopment = process.env.NODE_ENV === 'development';
+    return isLocalhost || isDevelopment;
+  },
+  message: {
+    success: false,
+    error: 'Too many login/register attempts. Please try again in 15 minutes.'
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
 
 // ─── CORS (Must be before routes) ─────────────────────────────────────────────
 const allowedOrigins = [
-  'https://street-vendor-digital-shop-builder.vercel.app',
   'http://localhost:5173',
+  'http://localhost:5174',
   'http://localhost:3000',
-  process.env.CLIENT_URL
-].filter(Boolean);
+  'http://127.0.0.1:5173',
+  'http://127.0.0.1:5174',
+  'https://street-vendor-digital-shop-builder.vercel.app'
+];
 
 app.use(cors({
   origin: function (origin, callback) {
-    // Allow requests with no origin (like mobile apps or curl requests)
-    if (!origin) return callback(null, true);
-    if (allowedOrigins.indexOf(origin) !== -1) {
+    if (!origin || allowedOrigins.includes(origin)) {
       callback(null, true);
     } else {
       callback(new Error('Not allowed by CORS'));
@@ -34,11 +60,9 @@ app.use(cors({
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept']
+  allowedHeaders: ['Content-Type', 'Authorization'],
+  optionsSuccessStatus: 200
 }));
-
-// Handle Preflight OPTIONS requests for all routes
-app.options('*', cors());
 
 // ─── Body Parsers ─────────────────────────────────────────────────────────────
 app.use(express.json({ limit: '10mb' }));
@@ -58,7 +82,8 @@ app.get('/api/health', (req, res) => {
 });
 
 // ─── Routes ───────────────────────────────────────────────────────────────────
-app.use('/api/auth', authRoutes);
+// Apply rate limiting only to auth routes
+app.use('/api/auth', authLimiter, authRoutes);
 app.use('/api/vendors', vendorRoutes);
 app.use('/api/menu', menuRoutes);
 
@@ -74,7 +99,7 @@ app.use((req, res, next) => {
 // Must be last and must have exactly 4 parameters for Express to treat it
 // as an error-handling middleware.
 app.use((err, req, res, next) => {
-  console.error('❌ Error:', err.message);
+  if (isDev) console.error('❌ Error:', err.message);
 
   // Mongoose validation error
   if (err.name === 'ValidationError') {
@@ -103,19 +128,33 @@ app.use((err, req, res, next) => {
     return res.status(403).json({ success: false, error: 'Invalid token.' });
   }
 
+  // Rate limit error
+  if (err.status === 429) {
+    return res.status(429).json({
+      success: false,
+      error: err.message || 'Too many requests. Please try again later.',
+    });
+  }
+
   // Default: internal server error
+  // Don't expose stack trace in production
+  const errorMsg = isDev ? err.message : 'Internal server error.';
   return res.status(err.status || 500).json({
     success: false,
-    error: err.message || 'Internal server error.',
+    error: errorMsg,
   });
 });
 
 // ─── Start Server ─────────────────────────────────────────────────────────────
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
-  console.log('🚀 VendorConnect India server running on port', PORT);
-  console.log('📡 Health check: http://localhost:' + PORT + '/api/health');
-  console.log('🌐 Client allowed from:', process.env.CLIENT_URL);
+  if (isDev) {
+    console.log('🚀 VendorConnect India server running on port', PORT);
+    console.log('📡 Health check: http://localhost:' + PORT + '/api/health');
+    console.log('🌐 Client allowed from:', process.env.CLIENT_URL);
+  } else {
+    console.log('🚀 Server running on port', PORT);
+  }
 });
 
 module.exports = app;
