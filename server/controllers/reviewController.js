@@ -104,7 +104,23 @@ const submitReview = async (req, res) => {
       comment: comment ? comment.trim() : '',
     });
 
-    return res.status(201).json({ success: true, data: { review } });
+    // ── Recalculate Vendor Stats ──────────────────────────────────────────────
+    const allReviews = await Review.find({ vendorId: req.params.vendorId }).sort({ createdAt: -1 });
+    const avgRating = allReviews.length > 0
+        ? parseFloat((allReviews.reduce((sum, r) => sum + r.rating, 0) / allReviews.length).toFixed(1))
+        : 0;
+    
+    // Update vendor document
+    try {
+      vendor.avgRating = avgRating;
+      vendor.totalReviews = allReviews.length;
+      await vendor.save();
+    } catch (saveErr) {
+      console.error('Error saving vendor stats:', saveErr);
+      // Proceed even if schema validation fails temporarily (if we missed adding the fields to schema)
+    }
+
+    return res.status(201).json({ success: true, data: { reviews: allReviews, avgRating } });
   } catch (error) {
     console.error('submitReview error:', error.message);
     return res

@@ -3,6 +3,8 @@ import { API_URL } from '../config/api';
 
 const api = axios.create({
   baseURL: API_URL,
+  headers: { 'Content-Type': 'application/json' },
+  timeout: 10000,
 });
 
 api.interceptors.request.use((config) => {
@@ -15,7 +17,18 @@ api.interceptors.request.use((config) => {
 
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error) => {
+    // Handle rate limiting (429) with automatic retry
+    if (error.response?.status === 429) {
+      // Only retry if this is the first attempt
+      if (!error.config._retry) {
+        error.config._retry = true;
+        // Wait 2 seconds before retrying
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        return api.request(error.config);
+      }
+    }
+    
     console.error('API Error:', error.response?.data || error.message);
     return Promise.reject(error);
   }

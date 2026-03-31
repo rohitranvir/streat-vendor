@@ -2,6 +2,8 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const Vendor = require('../models/Vendor');
 
+const isDev = process.env.NODE_ENV === 'development';
+
 // ─── Helper ───────────────────────────────────────────────────────────────────
 const signToken = (vendor) =>
   jwt.sign(
@@ -10,11 +12,20 @@ const signToken = (vendor) =>
     { expiresIn: '7d' }
   );
 
-const VALID_CATEGORIES = ['food', 'vegetables', 'snacks', 'beverages', 'other'];
+const VALID_CATEGORIES = [
+  'Food & Beverages', 'Fresh Vegetables', 'Agriculture & Grains', 'Clothes & Textiles',
+  'Electronics & Mobile', 'Home & Kitchen', 'Beauty & Personal Care', 'Books & Stationery',
+  'Toys & Games', 'Jewellery & Accessories', 'Hardware & Tools', 'Herbs & Ayurveda',
+  'Dairy Products', 'Bakery & Sweets', 'Art & Handicrafts', 'General Store',
+  'Auto Parts', 'Flowers & Plants', 'Footwear', 'Music & Instruments',
+  // Legacy aliases — backward compatibility
+  'Food', 'Clothes', 'Electronics', 'Other'
+];
 
 // ─── POST /api/auth/register ──────────────────────────────────────────────────
 const registerVendor = async (req, res) => {
   try {
+    if (isDev) console.log('📝 Register request received:', req.body);
     const {
       name,
       ownerName,
@@ -86,13 +97,15 @@ const registerVendor = async (req, res) => {
       ownerName,
       phone,
       passwordHash,
-      category: category || 'food',
+      category: category || 'Food & Beverages',
       city,
       state,
       description,
       upiId,
       email: email ? email.toLowerCase() : undefined,
     });
+
+    console.log('✅ Vendor created:', vendor._id);
 
     // ── Issue JWT ─────────────────────────────────────────────────────────────
     const token = signToken(vendor);
@@ -105,7 +118,10 @@ const registerVendor = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error('registerVendor error:', error.message);
+    if (isDev) {
+      console.error('❌ registerVendor error:', error.message);
+      console.error('Full error:', error);
+    }
     return res.status(500).json({ success: false, error: 'Server error during registration.' });
   }
 };
@@ -113,6 +129,7 @@ const registerVendor = async (req, res) => {
 // ─── POST /api/auth/login ─────────────────────────────────────────────────────
 const loginVendor = async (req, res) => {
   try {
+    if (isDev) console.log('🔑 Login request received:', req.body);
     const { phone, password } = req.body;
 
     // ── Validations ──────────────────────────────────────────────────────────
@@ -129,8 +146,12 @@ const loginVendor = async (req, res) => {
 
     // ── Find vendor ───────────────────────────────────────────────────────────
     // Use .select('+passwordHash') because toJSON strips it — we need it here
+    console.log('🔍 Searching for vendor with phone:', phone);
     const vendor = await Vendor.findOne({ phone }).select('+passwordHash');
+    console.log('👤 User found:', vendor ? 'YES' : 'NO');
+    
     if (!vendor) {
+      console.log('❌ No user found with phone:', phone);
       return res.status(404).json({
         success: false,
         error: 'No account found with this phone number.',
@@ -138,8 +159,12 @@ const loginVendor = async (req, res) => {
     }
 
     // ── Verify password ───────────────────────────────────────────────────────
+    console.log('🔐 Comparing passwords...');
     const isMatch = await bcrypt.compare(password, vendor.passwordHash);
+    console.log('✓ Password match:', isMatch ? 'YES' : 'NO');
+    
     if (!isMatch) {
+      console.log('❌ Password mismatch for phone:', phone);
       return res
         .status(401)
         .json({ success: false, error: 'Incorrect password.' });
@@ -147,6 +172,8 @@ const loginVendor = async (req, res) => {
 
     // ── Issue JWT ─────────────────────────────────────────────────────────────
     const token = signToken(vendor);
+
+    if (isDev) console.log('✅ Login successful for vendor:', vendor.phone);
 
     return res.status(200).json({
       success: true,
@@ -156,9 +183,26 @@ const loginVendor = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error('loginVendor error:', error.message);
+    if (isDev) {
+      console.error('❌ loginVendor error:', error.message);
+      console.error('Full error:', error);
+    }
     return res.status(500).json({ success: false, error: 'Server error during login.' });
   }
 };
 
-module.exports = { registerVendor, loginVendor };
+// ─── GET /api/auth/me ────────────────────────────────────────────────────────
+const getMe = async (req, res) => {
+  try {
+    const vendor = await Vendor.findById(req.vendor.vendorId);
+    if (!vendor) {
+      return res.status(404).json({ success: false, error: 'User not found.' });
+    }
+    return res.status(200).json({ success: true, data: { vendor } });
+  } catch (error) {
+    console.error('getMe error:', error.message);
+    return res.status(500).json({ success: false, error: 'Server error' });
+  }
+};
+
+module.exports = { registerVendor, loginVendor, getMe };

@@ -2,7 +2,15 @@ const Vendor = require('../models/Vendor');
 const MenuItem = require('../models/MenuItem');
 const Review = require('../models/Review');
 
-const VALID_CATEGORIES = ['food', 'vegetables', 'snacks', 'beverages', 'other'];
+const VALID_CATEGORIES = [
+  'Food & Beverages', 'Fresh Vegetables', 'Agriculture & Grains', 'Clothes & Textiles',
+  'Electronics & Mobile', 'Home & Kitchen', 'Beauty & Personal Care', 'Books & Stationery',
+  'Toys & Games', 'Jewellery & Accessories', 'Hardware & Tools', 'Herbs & Ayurveda',
+  'Dairy Products', 'Bakery & Sweets', 'Art & Handicrafts', 'General Store',
+  'Auto Parts', 'Flowers & Plants', 'Footwear', 'Music & Instruments',
+  // Legacy aliases — backward compatibility
+  'Food', 'Clothes', 'Electronics', 'Other'
+];
 
 // ─── GET /api/vendors ─────────────────────────────────────────────────────────
 const getAllVendors = async (req, res) => {
