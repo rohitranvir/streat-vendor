@@ -5,7 +5,7 @@ import { Menu, X, MapPin, LayoutDashboard, LogIn, UserPlus, LogOut, ShoppingBag 
 
 export default function Navbar() {
   // ── Logic untouched ────────────────────────────────────────────────────────
-  const { token, logout } = useAuth();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
 
   const handleLogout = () => {
@@ -40,10 +40,10 @@ export default function Navbar() {
     <>
       {/* ── Main nav bar ── */}
       <nav
-        className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
+        className={`fixed top-0 w-full z-50 transition-all duration-300 ${
           transparentMode
-            ? 'bg-transparent shadow-none border-transparent'
-            : 'bg-white shadow-soft border-b border-neutral-100'
+            ? 'bg-transparent'
+            : 'bg-white shadow-sm border-b border-gray-100'
         }`}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
@@ -54,7 +54,7 @@ export default function Navbar() {
               <ShoppingBag size={15} className="text-white" />
             </div>
             <span className="font-heading text-[17px] font-bold tracking-tight">
-              <span className={transparentMode ? 'text-white' : 'text-secondary-500'}>VendorConnect</span>
+              <span className={transparentMode ? 'text-white' : 'text-gray-900'}>VendorConnect</span>
               <span className="text-primary-500"> India</span>
             </span>
           </Link>
@@ -66,21 +66,21 @@ export default function Navbar() {
               className={`flex items-center gap-1.5 text-sm font-semibold transition-colors duration-200 ${
                 isActive('/map')
                   ? 'text-primary-500'
-                  : transparentMode ? 'text-white/90 hover:text-white' : 'text-neutral-600 hover:text-secondary-500'
+                  : transparentMode ? 'text-white/80 hover:text-white' : 'text-gray-600 hover:text-gray-900'
               }`}
             >
               <MapPin size={15} />
               Find Vendors
             </Link>
 
-            {token ? (
+            {user ? (
               <>
                 <Link
                   to="/dashboard"
                   className={`flex items-center gap-1.5 text-sm font-semibold transition-colors duration-200 ${
                     isActive('/dashboard')
                       ? 'text-primary-500'
-                      : transparentMode ? 'text-white/90 hover:text-white' : 'text-neutral-600 hover:text-secondary-500'
+                      : transparentMode ? 'text-white/80 hover:text-white' : 'text-gray-600 hover:text-gray-900'
                   }`}
                 >
                   <LayoutDashboard size={15} />
@@ -103,7 +103,7 @@ export default function Navbar() {
                 <Link
                   to="/login"
                   className={`flex items-center gap-1.5 text-sm font-semibold transition-colors duration-200 ${
-                    transparentMode ? 'text-white/90 hover:text-white' : 'text-neutral-600 hover:text-secondary-500'
+                    transparentMode ? 'text-white/80 hover:text-white' : 'text-gray-600 hover:text-gray-900'
                   }`}
                 >
                   <LogIn size={15} />
@@ -182,7 +182,7 @@ export default function Navbar() {
             Find Vendors
           </Link>
 
-          {token ? (
+          {user ? (
             <>
               <Link
                 to="/dashboard"

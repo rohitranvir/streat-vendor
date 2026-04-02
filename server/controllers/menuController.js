@@ -27,6 +27,9 @@ const getMenuByVendor = async (req, res) => {
 // ─── POST /api/menu (protected) ───────────────────────────────────────────────
 const addMenuItem = async (req, res) => {
   try {
+    if (req.params.vendorId !== req.vendor.vendorId) {
+      return res.status(403).json({ success: false, error: 'Unauthorized vendor.' });
+    }
     const { name, price, isAvailable } = req.body;
 
     if (!name) {
@@ -52,7 +55,7 @@ const addMenuItem = async (req, res) => {
     const photoUrl = req.file ? req.file.path : null;
 
     const menuItem = await MenuItem.create({
-      vendorId: req.vendor.vendorId,
+      vendorId: req.params.vendorId,
       name,
       price: parsedPrice,
       photoUrl,
@@ -71,6 +74,9 @@ const addMenuItem = async (req, res) => {
 // ─── PUT /api/menu/:itemId (protected) ───────────────────────────────────────
 const updateMenuItem = async (req, res) => {
   try {
+    if (req.params.vendorId !== req.vendor.vendorId) {
+      return res.status(403).json({ success: false, error: 'Unauthorized vendor.' });
+    }
     const item = await MenuItem.findById(req.params.itemId);
     if (!item) {
       return res
@@ -126,6 +132,9 @@ const updateMenuItem = async (req, res) => {
 // ─── DELETE /api/menu/:itemId (protected) ────────────────────────────────────
 const deleteMenuItem = async (req, res) => {
   try {
+    if (req.params.vendorId !== req.vendor.vendorId) {
+      return res.status(403).json({ success: false, error: 'Unauthorized vendor.' });
+    }
     const item = await MenuItem.findById(req.params.itemId);
     if (!item) {
       return res

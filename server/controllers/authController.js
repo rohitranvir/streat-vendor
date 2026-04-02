@@ -12,15 +12,6 @@ const signToken = (vendor) =>
     { expiresIn: '7d' }
   );
 
-const VALID_CATEGORIES = [
-  'Food & Beverages', 'Fresh Vegetables', 'Agriculture & Grains', 'Clothes & Textiles',
-  'Electronics & Mobile', 'Home & Kitchen', 'Beauty & Personal Care', 'Books & Stationery',
-  'Toys & Games', 'Jewellery & Accessories', 'Hardware & Tools', 'Herbs & Ayurveda',
-  'Dairy Products', 'Bakery & Sweets', 'Art & Handicrafts', 'General Store',
-  'Auto Parts', 'Flowers & Plants', 'Footwear', 'Music & Instruments',
-  // Legacy aliases — backward compatibility
-  'Food', 'Clothes', 'Electronics', 'Other'
-];
 
 // ─── POST /api/auth/register ──────────────────────────────────────────────────
 const registerVendor = async (req, res) => {
@@ -64,12 +55,7 @@ const registerVendor = async (req, res) => {
         error: 'Password must be at least 6 characters.',
       });
     }
-    if (category && !VALID_CATEGORIES.includes(category)) {
-      return res.status(400).json({
-        success: false,
-        error: `Category must be one of: ${VALID_CATEGORIES.join(', ')}.`,
-      });
-    }
+
 
     // ── Duplicate checks ─────────────────────────────────────────────────────
     const existingPhone = await Vendor.findOne({ phone });

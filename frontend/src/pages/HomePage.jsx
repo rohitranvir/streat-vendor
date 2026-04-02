@@ -71,8 +71,8 @@ export default function HomePage() {
       setTimeout(() => {
         setHeroIndex(prev => (prev + 1) % heroVendors.length);
         setHeroVisible(true);
-      }, 400);
-    }, 3000);
+      }, 600);
+    }, 5000);
     return () => clearInterval(interval);
   }, [heroVendors]);
 
@@ -112,6 +112,8 @@ export default function HomePage() {
     };
     return map[category] || '🏪';
   };
+
+  const heroTotal = (currentVendor?.menu || currentVendor?.menuItems || []).slice(0, 2).reduce((sum, item) => sum + (Number(item.price) || 0), 0);
   // ──────────────────────────────────────────────────────────────────────────
 
   const steps = [
@@ -154,7 +156,7 @@ export default function HomePage() {
     <div className="overflow-x-hidden font-body bg-white">
       
       {/* SECTION 1 — HERO (Zomato style dark hero) */}
-      <section className="relative min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-900 via-neutral-900 to-neutral-800 overflow-hidden pt-20">
+      <section className="relative min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-900 via-neutral-900 to-neutral-800 overflow-hidden">
         
         {/* Floating Decorative Elements */}
         {/* Orange circle */}
@@ -321,11 +323,18 @@ export default function HomePage() {
             <div className="w-28 h-6 bg-neutral-800 rounded-b-xl mx-auto absolute top-0 left-1/2 -translate-x-1/2 z-30" />
             
             {/* Screen Content */}
-            <div className="flex-1 bg-neutral-50 p-4 pt-10 flex flex-col gap-3">
+            <div 
+              className="flex-1 bg-neutral-50 p-4 pt-10 flex flex-col gap-3"
+              style={{ transition: 'all 0.6s ease', opacity: heroVisible ? 1 : 0 }}
+            >
               {/* Header */}
               <div className="bg-primary-500 rounded-2xl p-4 text-white shadow-soft">
                 <p className="text-xs font-bold uppercase tracking-wider opacity-80 mb-1">Your Shop</p>
-                <h3 className="font-heading font-black text-lg leading-tight">satyam naashta</h3>
+                <h3 className="font-heading font-black text-lg leading-tight truncate">
+                  {currentVendor?.name?.length > 20 
+                    ? currentVendor.name.substring(0, 20) + '...'
+                    : currentVendor?.name || 'satyam naashta'}
+                </h3>
                 <div className="flex items-center gap-1 mt-2 bg-black/20 w-max px-2 py-0.5 rounded-full text-[10px] font-bold">
                   <div className="w-1.5 h-1.5 bg-green-400 rounded-full animate-pulse" /> OPEN
                 </div>
@@ -333,16 +342,44 @@ export default function HomePage() {
               
               <p className="text-[10px] font-bold text-neutral-400 uppercase tracking-widest pl-1 mt-2">Menu Setup</p>
               <div className="grid grid-cols-2 gap-2">
-                <div className="bg-white rounded-xl p-3 shadow-sm border border-neutral-100 flex flex-col gap-1 hover:border-primary-200 transition-colors">
-                  <span className="text-2xl">🍛</span>
-                  <span className="text-xs font-bold text-neutral-800 leading-tight">Pav Bhaji</span>
-                  <span className="text-[10px] font-bold text-primary-500">₹60</span>
-                </div>
-                <div className="bg-white rounded-xl p-3 shadow-sm border border-neutral-100 flex flex-col gap-1 hover:border-primary-200 transition-colors">
-                  <span className="text-2xl">☕</span>
-                  <span className="text-xs font-bold text-neutral-800 leading-tight">Chai</span>
-                  <span className="text-[10px] font-bold text-primary-500">₹15</span>
-                </div>
+                {(currentVendor?.menu || currentVendor?.menuItems || currentVendor?.items || []).slice(0, 2).map((item, i) => (
+                  <div key={i} className="bg-white rounded-xl p-3 shadow-sm border border-neutral-100 flex flex-col gap-1 hover:border-primary-200 transition-colors">
+                    {item.photo ? (
+                      <img 
+                        src={item.photo} 
+                        alt={item.name}
+                        className="w-10 h-10 rounded-lg object-cover mb-2"
+                      />
+                    ) : (
+                      <div className="text-2xl mb-1">
+                        {getCategoryEmoji(currentVendor.category)}
+                      </div>
+                    )}
+                    <p className="font-semibold text-neutral-800 text-xs leading-tight line-clamp-1">
+                      {item.name || item.itemName || 'Item'}
+                    </p>
+                    <p className="text-[10px] font-bold text-primary-500">
+                      ₹{item.price || '0'}
+                    </p>
+                  </div>
+                ))}
+                
+                {(!currentVendor?.menu?.length && !currentVendor?.menuItems?.length) && (
+                  <>
+                    <div className="bg-white rounded-xl p-3 shadow-sm border border-neutral-100 flex flex-col gap-1">
+                      <div className="text-2xl mb-1">
+                        {getCategoryEmoji(currentVendor?.category)}
+                      </div>
+                      <p className="font-semibold text-neutral-800 text-xs leading-tight">Fresh Items</p>
+                      <p className="text-[10px] font-bold text-primary-500">Available</p>
+                    </div>
+                    <div className="bg-white rounded-xl p-3 shadow-sm border border-neutral-100 flex flex-col gap-1">
+                      <div className="text-2xl mb-1">⚡</div>
+                      <p className="font-semibold text-neutral-800 text-xs leading-tight">UPI Ready</p>
+                      <p className="text-[10px] font-bold text-primary-500">Pay Now</p>
+                    </div>
+                  </>
+                )}
               </div>
 
               {/* Notification bubble */}
@@ -352,7 +389,7 @@ export default function HomePage() {
                 </div>
                 <div className="flex flex-col">
                   <span className="text-[10.5px] font-medium opacity-90 leading-tight">Payment Received</span>
-                  <span className="text-sm font-black leading-tight">₹75 via UPI</span>
+                  <span className="text-sm font-black leading-tight">₹{heroTotal || 75} via UPI</span>
                 </div>
               </div>
             </div>

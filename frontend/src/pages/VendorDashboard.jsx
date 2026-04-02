@@ -43,7 +43,7 @@ export default function VendorDashboard() {
   const [uploading, setUploading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   // ── UI-only: mobile tab for dashboard ───────────────────────────────
-  const [mobileTab, setMobileTab] = useState('profile');
+  const [activeTab, setActiveTab] = useState('Profile');
 
   useEffect(() => {
     if (user) {
@@ -146,7 +146,7 @@ export default function VendorDashboard() {
     formData.append("isAvailable", "true");
     if (newItem.photo) formData.append("photo", newItem.photo);
     try {
-      const res = await api.post('/api/menu', formData);
+      const res = await api.post(`/api/vendors/${shopData._id}/menu`, formData);
       setMenuItems([res.data.data.menuItem, ...menuItems]);
       setNewItem({ name: '', price: '', photo: null, photoPreview: '' });
     } catch (err) {
@@ -157,7 +157,7 @@ export default function VendorDashboard() {
   const deleteItem = async (id) => {
     if (!window.confirm("Delete this item?")) return;
     try {
-      await api.delete(`/api/menu/${id}`);
+      await api.delete(`/api/vendors/${shopData._id}/menu/${id}`);
       setMenuItems(menuItems.filter(item => item._id !== id));
     } catch (err) {
       alert("Delete failed");
@@ -180,7 +180,7 @@ export default function VendorDashboard() {
               <Store size={26} className="text-white" />
             </div>
             <div>
-              <h1 className="font-heading text-2xl md:text-3xl font-black text-navy-500">My Digital Shop</h1>
+              <h1 className="font-heading text-2xl md:text-3xl font-black text-navy-500 break-words max-w-full">{shopData.name || 'My Digital Shop'}</h1>
               <p className="text-text-secondary text-sm mt-0.5">Manage your shop details, menu &amp; location</p>
             </div>
           </div>
@@ -204,38 +204,34 @@ export default function VendorDashboard() {
         </div>
 
         {/* ── MOBILE TAB BAR (hidden on lg+) ── */}
-        <div className="flex lg:hidden bg-white border border-border rounded-2xl overflow-hidden shadow-soft mb-6">
-          <button
-            type="button"
-            onClick={() => setMobileTab('profile')}
-            className={`flex-1 py-3.5 text-sm font-bold flex items-center justify-center gap-2 transition-all border-b-2 ${
-              mobileTab === 'profile'
-                ? 'text-primary-500 border-primary-500 bg-primary-50'
-                : 'text-neutral-500 border-transparent hover:bg-neutral-50'
-            }`}
-          >
-            <Store size={15} /> Shop Info
-          </button>
-          <button
-            type="button"
-            onClick={() => setMobileTab('menu')}
-            className={`flex-1 py-3.5 text-sm font-bold flex items-center justify-center gap-2 transition-all border-b-2 ${
-              mobileTab === 'menu'
-                ? 'text-primary-500 border-primary-500 bg-primary-50'
-                : 'text-neutral-500 border-transparent hover:bg-neutral-50'
-            }`}
-          >
-            <Package size={15} /> Menu & QR
-          </button>
+        <div className="flex lg:hidden overflow-x-auto no-scrollbar gap-2 p-2 bg-white border border-border rounded-2xl shadow-soft mb-6 sticky top-0 z-10">
+          {['Profile', 'Menu', 'Location', 'QR'].map(tab => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setActiveTab(tab)}
+              className={`flex-shrink-0 px-5 py-2.5 rounded-xl text-sm font-bold transition-all ${
+                activeTab === tab
+                  ? 'bg-primary-500 text-white shadow-soft'
+                  : 'bg-primary-50 text-neutral-600 hover:bg-primary-100'
+              }`}
+            >
+              {tab === 'Profile' && <Store size={14} className="inline mr-1.5 mb-0.5" />}
+              {tab === 'Menu' && <Package size={14} className="inline mr-1.5 mb-0.5" />}
+              {tab === 'Location' && <MapPin size={14} className="inline mr-1.5 mb-0.5" />}
+              {tab === 'QR' && <QrCode size={14} className="inline mr-1.5 mb-0.5" />}
+              {tab}
+            </button>
+          ))}
         </div>
 
         <div className="grid lg:grid-cols-12 gap-7">
 
           {/* ── LEFT: Profile form ──────────────────────────────────────── */}
-          <form onSubmit={handleSaveProfile} className={`lg:col-span-7 space-y-6 ${mobileTab === 'profile' ? 'block' : 'hidden lg:block'}`}>
+          <form onSubmit={handleSaveProfile} className={`lg:col-span-7 space-y-6 flex flex-col`}>
 
             {/* Shop Information Card */}
-            <div className="bg-white rounded-2xl border border-border shadow-soft p-6 md:p-7">
+            <div className={`bg-white rounded-2xl border border-border shadow-soft p-6 md:p-7 ${activeTab === 'Profile' ? 'block' : 'hidden'} lg:block`}>
               <h2 className="font-heading font-bold text-navy-500 text-lg flex items-center gap-2 mb-6 pb-4 border-b border-border">
                 <div className="w-8 h-8 bg-primary-50 rounded-lg flex items-center justify-center">
                   <Info size={16} className="text-primary-500" />
@@ -317,7 +313,7 @@ export default function VendorDashboard() {
             </div>
 
             {/* Location Card */}
-            <div className="bg-white rounded-2xl border border-border shadow-soft p-6 md:p-7">
+            <div className={`bg-white rounded-2xl border border-border shadow-soft p-6 md:p-7 ${activeTab === 'Location' ? 'block' : 'hidden'} lg:block`}>
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-6 pb-4 border-b border-border">
                 <h2 className="font-heading font-bold text-navy-500 text-lg flex items-center gap-2">
                   <div className="w-8 h-8 bg-primary-50 rounded-lg flex items-center justify-center">
@@ -362,17 +358,17 @@ export default function VendorDashboard() {
 
             {/* Save button */}
             <button type="submit"
-              className="w-full py-4 rounded-xl font-heading font-bold text-white text-lg flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
+              className={`w-full py-4 rounded-xl font-heading font-bold text-white text-lg items-center justify-center gap-2 transition-all active:scale-[0.98] ${['Profile', 'Location'].includes(activeTab) ? 'flex' : 'hidden'} lg:flex`}
               style={{ background: 'linear-gradient(135deg,#FF6B35,#E55A2B)', boxShadow: '0 4px 20px rgba(255,107,53,0.35)' }}>
               <Save size={20} /> Save All Changes
             </button>
           </form>
 
           {/* ── RIGHT: QR + Menu builder ───────────────────────────────── */}
-          <div className={`lg:col-span-5 space-y-6 ${mobileTab === 'menu' ? 'block' : 'hidden lg:block'}`}>
+          <div className="lg:col-span-5 space-y-6 flex flex-col">
 
             {/* QR Code Card */}
-            <div className="rounded-2xl p-6 text-center text-white relative overflow-hidden shadow-card"
+            <div className={`rounded-2xl p-6 text-center text-white relative overflow-hidden shadow-card ${activeTab === 'QR' ? 'block' : 'hidden'} lg:block`}
               style={{ background: 'linear-gradient(135deg,#0F4C75,#09314E)' }}>
               <div className="absolute top-0 right-0 p-4 opacity-10"><QrCode size={80} /></div>
               <div className="absolute bottom-0 left-0 w-40 h-40 rounded-full opacity-10"
@@ -400,7 +396,7 @@ export default function VendorDashboard() {
             </div>
 
             {/* Digital Menu Builder */}
-            <div className="bg-white rounded-2xl border border-border shadow-soft p-6">
+            <div className={`bg-white rounded-2xl border border-border shadow-soft p-6 ${activeTab === 'Menu' ? 'block' : 'hidden'} lg:block`}>
               <h2 className="font-heading font-bold text-navy-500 text-lg flex items-center gap-2 mb-5 pb-3 border-b border-border">
                 <div className="w-8 h-8 bg-primary-50 rounded-lg flex items-center justify-center">
                   <Package size={16} className="text-primary-500" />

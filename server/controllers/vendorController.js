@@ -18,8 +18,8 @@ const getAllVendors = async (req, res) => {
     const { category, city, isOpen, search } = req.query;
     const query = {};
 
-    if (category) {
-      query.category = category;
+    if (category && category !== 'All') {
+      query.category = { $regex: category, $options: 'i' };
     }
 
     if (city) {
@@ -114,13 +114,6 @@ const updateVendorProfile = async (req, res) => {
       }
     });
 
-    // Validate category if provided
-    if (updateObj.category && !VALID_CATEGORIES.includes(updateObj.category)) {
-      return res.status(400).json({
-        success: false,
-        error: `Category must be one of: ${VALID_CATEGORIES.join(', ')}.`,
-      });
-    }
 
     const updatedVendor = await Vendor.findByIdAndUpdate(
       vendorId,

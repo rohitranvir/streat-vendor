@@ -57,6 +57,91 @@ function ChangeView({ center }) {
   return null;
 }
 
+const categoryMapping = {
+  'All': [],
+  'Food': ['Food & Beverages', 'Food', 'food',
+           'Bakery & Sweets', 'Dairy Products',
+           'food & beverages', 'FOOD'],
+  'Vegetables': ['Fresh Vegetables', 'vegetables',
+                 'Agriculture & Grains'],
+  'Agriculture': ['Agriculture & Grains',
+                  'Fresh Vegetables'],
+  'Clothes': ['Clothes & Textiles', 'Clothes',
+              'Footwear'],
+  'Electronics': ['Electronics & Mobile',
+                  'Electronics'],
+  'Home': ['Home & Kitchen', 'Hardware & Tools'],
+  'Beauty': ['Beauty & Personal Care',
+             'Herbs & Ayurveda'],
+  'General': ['General Store', 'Auto Parts'],
+  'Handicrafts': ['Art & Handicrafts',
+                  'Jewellery & Accessories',
+                  'Music & Instruments',
+                  'Flowers & Plants',
+                  'Toys & Games',
+                  'Books & Stationery'],
+};
+
+const filterVendors = (vendors, activeFilter) => {
+  if (!activeFilter || activeFilter === 'All')
+    return vendors;
+  const allowed = categoryMapping[activeFilter] || [];
+  return vendors.filter(v => {
+    if (!v.category) return false;
+    const cat = v.category.trim();
+    return allowed.some(a =>
+      cat.toLowerCase() === a.toLowerCase()
+    ) || cat.toLowerCase().includes(
+      activeFilter.toLowerCase()
+    );
+  });
+};
+
+const getCategoryEmoji = (category) => {
+  if (!category) return '🏪';
+  const c = category.toLowerCase();
+  if (c.includes('food') || c.includes('beverage')
+      || c.includes('snack') || c.includes('chai'))
+    return '🍛';
+  if (c.includes('vegetable') || c.includes('veggie'))
+    return '🥬';
+  if (c.includes('agriculture') || c.includes('grain'))
+    return '🌾';
+  if (c.includes('cloth') || c.includes('textile'))
+    return '👕';
+  if (c.includes('electron') || c.includes('mobile'))
+    return '📱';
+  if (c.includes('home') || c.includes('kitchen'))
+    return '🏠';
+  if (c.includes('beauty') || c.includes('personal'))
+    return '💄';
+  if (c.includes('book') || c.includes('station'))
+    return '📚';
+  if (c.includes('toy') || c.includes('game'))
+    return '🧸';
+  if (c.includes('jewel') || c.includes('accessor'))
+    return '💎';
+  if (c.includes('hardware') || c.includes('tool'))
+    return '🔧';
+  if (c.includes('herb') || c.includes('ayur'))
+    return '🌿';
+  if (c.includes('dairy') || c.includes('milk'))
+    return '🐄';
+  if (c.includes('baker') || c.includes('sweet'))
+    return '🍰';
+  if (c.includes('art') || c.includes('craft'))
+    return '🎨';
+  if (c.includes('flower') || c.includes('plant'))
+    return '🌺';
+  if (c.includes('footwear') || c.includes('shoe'))
+    return '👟';
+  if (c.includes('music') || c.includes('instrument'))
+    return '🎵';
+  if (c.includes('auto') || c.includes('car'))
+    return '🚗';
+  return '🏪';
+};
+
 export default function MapPage() {
   // ── Existing logic — untouched ────────────────────────────────────────────
   const [vendors, setVendors] = useState([]);
@@ -99,27 +184,9 @@ export default function MapPage() {
     }
   };
 
-  // ── Category mapping must be defined BEFORE filteredVendors (Bug 3 fix) ──
-  const categoryMapping = {
-    'Food & Beverages': ['Food & Beverages', 'Bakery & Sweets', 'Dairy Products'],
-    'Fresh Vegetables': ['Fresh Vegetables', 'Agriculture & Grains'],
-    'Clothes & Textiles': ['Clothes & Textiles', 'Footwear'],
-    'Electronics & Mobile': ['Electronics & Mobile'],
-    'Home & Kitchen': ['Home & Kitchen', 'Hardware & Tools'],
-    'Beauty & Personal Care': ['Beauty & Personal Care', 'Herbs & Ayurveda'],
-    'General Store': ['General Store', 'Auto Parts'],
-    'Art & Handicrafts': ['Art & Handicrafts', 'Jewellery & Accessories', 'Music & Instruments', 'Flowers & Plants', 'Toys & Games', 'Books & Stationery'],
-  };
-
-  const filteredVendors = vendors
+  const filteredVendors = filterVendors(vendors, category)
     .filter(v => v.latitude && v.longitude)
     .filter(v => v.name?.toLowerCase().includes(search.toLowerCase()))
-    .filter(v => {
-      if (!category) return true;
-      const related = categoryMapping[category];
-      if (related) return related.includes(v.category);
-      return v.category === category;
-    })
     .map(v => ({
       ...v,
       distance: getDistance(userPos[0], userPos[1], v.latitude, v.longitude)
@@ -182,16 +249,27 @@ export default function MapPage() {
   // categoryMapping moved above filteredVendors (see Bug 3 fix above)
 
   const categories = [
-    { val: '', label: 'All' },
-    { val: 'Food & Beverages', label: '🍛 Food' },
-    { val: 'Fresh Vegetables', label: '🥬 Vegetables' },
-    { val: 'Agriculture & Grains', label: '🌾 Agriculture' },
-    { val: 'Clothes & Textiles', label: '👕 Clothes' },
-    { val: 'Electronics & Mobile', label: '📱 Electronics' },
-    { val: 'Home & Kitchen', label: '🏠 Home' },
-    { val: 'Beauty & Personal Care', label: '💄 Beauty' },
-    { val: 'General Store', label: '🛒 General' },
-    { val: 'Art & Handicrafts', label: '🎨 Handicrafts' }
+    { val: 'All', label: 'All' },
+    { val: 'Food', label: '🍛 Food' },
+    { val: 'Vegetables', label: '🥬 Vegetables' },
+    { val: 'Agriculture', label: '🌾 Agriculture' },
+    { val: 'Clothes', label: '👕 Clothes' },
+    { val: 'Electronics', label: '📱 Electronics' },
+    { val: 'Home', label: '🏠 Home' },
+    { val: 'Beauty', label: '💄 Beauty' },
+    { val: 'Books', label: '📚 Books' },
+    { val: 'Toys', label: '🧸 Toys' },
+    { val: 'Jewellery', label: '💎 Jewellery' },
+    { val: 'Hardware', label: '🔧 Hardware' },
+    { val: 'Herbs', label: '🌿 Herbs' },
+    { val: 'Dairy', label: '🐄 Dairy' },
+    { val: 'Bakery', label: '🍰 Bakery' },
+    { val: 'Handicrafts', label: '🎨 Handicrafts' },
+    { val: 'General', label: '🛒 General' },
+    { val: 'Auto', label: '🚗 Auto' },
+    { val: 'Flowers', label: '🌺 Flowers' },
+    { val: 'Footwear', label: '👟 Footwear' },
+    { val: 'Music', label: '🎵 Music' }
   ];
 
   if (loading) return (
@@ -383,7 +461,7 @@ export default function MapPage() {
         </div>
 
         {/* VENDOR LIST SECTION */}
-        <div className={`flex-1 overflow-y-auto md:w-[380px] md:flex-shrink-0 md:order-1 md:border-r md:border-neutral-100 bg-neutral-50 relative z-[10] scroll-smooth-ios ${
+        <div className={`flex-1 md:flex-none overflow-y-auto md:w-[20%] min-w-[280px] md:flex-shrink-0 md:order-1 md:border-r md:border-neutral-100 bg-neutral-50 relative z-[10] scroll-smooth-ios ${
           mobileView === 'list' ? 'block' : 'hidden md:block'
         }`}>
           
@@ -434,12 +512,12 @@ export default function MapPage() {
                     className="bg-white rounded-xl shadow-soft border border-neutral-100 overflow-hidden cursor-pointer active:scale-95 transition-all hover:shadow-card hover:-translate-y-1"
                   >
                     {/* Banner - shorter on mobile */}
-                    <div className="h-28 md:h-36 relative bg-gradient-brand flex items-center justify-center overflow-hidden">
-                      {vendor.shopImage ? (
-                        <img src={vendor.shopImage} className="w-full h-full object-cover opacity-90 transition-transform duration-500 hover:scale-105" alt={vendor.name} />
+                    <div className="h-28 md:h-20 relative bg-gradient-brand flex items-center justify-center overflow-hidden">
+                      {vendor.photoUrl ? (
+                        <img src={vendor.photoUrl} className="w-full h-full object-cover opacity-90 transition-transform duration-500 hover:scale-105" alt={vendor.name} />
                       ) : (
                         <span className="text-5xl drop-shadow-md">
-                          {vendor.category === 'Food & Beverages' ? '🍛' : vendor.category === 'Fresh Vegetables' ? '🥬' : '🏪'}
+                          {getCategoryEmoji(vendor.category)}
                         </span>
                       )}
                       <span className={`absolute top-2 right-2 text-[10px] px-2.5 py-1 rounded-full font-bold uppercase tracking-wide text-white shadow-sm ${vendor.isOpen !== false ? 'bg-success' : 'bg-error'}`}>
@@ -449,8 +527,8 @@ export default function MapPage() {
 
                     {/* Card content - compact */}
                     <div className="p-3">
-                      <h3 className="font-bold text-secondary-500 text-sm mb-1" title={vendor.name}>
-                        {vendor.name.length > 22 ? vendor.name.slice(0, 22).trimEnd() + '…' : vendor.name}
+                      <h3 className="font-bold text-secondary-500 text-sm mb-1 truncate" title={vendor.name}>
+                        {vendor.name.length > 28 ? vendor.name.slice(0, 26).trimEnd() + '…' : vendor.name}
                       </h3>
                       
                       <div className="flex items-center justify-between mb-2">
@@ -477,13 +555,13 @@ export default function MapPage() {
 
                       <div className="flex items-center justify-between gap-2">
                         <button 
-                          className="flex-[1] bg-secondary-50 hover:bg-secondary-100 text-secondary-700 text-xs font-bold py-2.5 rounded-lg transition-colors border border-secondary-200"
+                          className="flex-[1] bg-secondary-50 hover:bg-secondary-100 text-secondary-700 text-xs font-bold py-2.5 md:py-2 rounded-lg transition-colors border border-secondary-200"
                           onClick={(e) => { e.stopPropagation(); setActiveVendorPos([vendor.latitude, vendor.longitude]); }}
                         >Locate</button>
                         <Link 
                           to={`/shop/${vendor._id}`}
                           onClick={(e) => e.stopPropagation()}
-                          className="flex-[2] btn-primary py-2.5 rounded-lg text-xs gap-1 shadow-brand-sm"
+                          className="flex-[2] btn-primary py-2.5 md:py-2 rounded-lg text-xs gap-1 shadow-brand-sm"
                         >
                           View Shop <ArrowRight size={14} />
                         </Link>

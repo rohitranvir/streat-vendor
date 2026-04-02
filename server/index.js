@@ -8,6 +8,7 @@ const connectDB = require('./config/db');
 const authRoutes = require('./routes/authRoutes');
 const vendorRoutes = require('./routes/vendorRoutes');
 const menuRoutes = require('./routes/menuRoutes');
+const paymentRoutes = require('./routes/paymentRoutes');
 require('./config/cloudinary'); // initialises Cloudinary on startup ✅
 
 // ─── Connect to MongoDB ───────────────────────────────────────────────────────
@@ -85,7 +86,8 @@ app.get('/api/health', (req, res) => {
 // Apply rate limiting only to auth routes
 app.use('/api/auth', authLimiter, authRoutes);
 app.use('/api/vendors', vendorRoutes);
-app.use('/api/menu', menuRoutes);
+// Note: menuRoutes is now nested under vendorRoutes
+app.use('/api/payment', paymentRoutes);
 
 // ─── 404 Handler ──────────────────────────────────────────────────────────────
 app.use((req, res, next) => {

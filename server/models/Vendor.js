@@ -31,17 +31,8 @@ const VendorSchema = new mongoose.Schema(
     },
     category: {
       type: String,
-      required: true,
-      enum: [
-        'Food & Beverages', 'Fresh Vegetables', 'Agriculture & Grains', 'Clothes & Textiles',
-        'Electronics & Mobile', 'Home & Kitchen', 'Beauty & Personal Care', 'Books & Stationery',
-        'Toys & Games', 'Jewellery & Accessories', 'Hardware & Tools', 'Herbs & Ayurveda',
-        'Dairy Products', 'Bakery & Sweets', 'Art & Handicrafts', 'General Store',
-        'Auto Parts', 'Flowers & Plants', 'Footwear', 'Music & Instruments',
-        // Legacy aliases — kept for backward compatibility
-        'Food', 'Clothes', 'Electronics', 'Other'
-      ],
-      default: 'Food & Beverages',
+      required: [true, 'Category is required'],
+      trim: true,
     },
     description: {
       type: String,

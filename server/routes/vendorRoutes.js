@@ -58,4 +58,8 @@ router.post('/:vendorId/reviews', submitReview);
 // GET /api/vendors/:id  — bare vendor detail, must be LAST
 router.get('/:id', getVendorById);
 
+// ─── Nested Router Mounts ──────────────────────────────────────────────────
+const menuRoutes = require('./menuRoutes');
+router.use('/:vendorId/menu', menuRoutes);
+
 module.exports = router;

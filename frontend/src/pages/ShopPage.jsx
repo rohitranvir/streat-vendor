@@ -20,6 +20,8 @@ export default function ShopPage() {
   const [cart, setCart] = useState([]);
   const [showQR, setShowQR] = useState(false);
   const [receipt, setReceipt] = useState(null);
+  const [activeTxn, setActiveTxn] = useState(null);
+  const [isProcessing, setIsProcessing] = useState(false);
 
   useEffect(() => {
     const fetchShop = async () => {
@@ -76,16 +78,87 @@ export default function ShopPage() {
 
   const totalAmount = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
 
-  const handlePaymentComplete = () => {
-    setReceipt({
-      vendorName: vendor.name,
-      items: [...cart],
-      totalAmount,
-      date: new Date().toLocaleString(),
-      transactionId: 'TXN' + Math.floor(Math.random() * 1e11)
-    });
-    setCart([]);
-    setShowQR(false);
+  const handleCheckoutInit = async () => {
+    setIsProcessing(true);
+    try {
+      const formattedItems = cart.map(c => ({ name: c.name, price: c.price, quantity: c.quantity, itemId: c._id }));
+      const res = await api.post('/api/payment/initiate', {
+        vendorId: id,
+        items: formattedItems,
+        totalAmount
+      });
+      
+      const orderData = res.data.data;
+      
+      if (orderData.isMock) {
+        alert("Razorpay API Keys missing in backend .env! Simulating a successful payment locally.");
+        try {
+          const verifyRes = await api.post('/api/payment/verify', {
+            razorpay_order_id: orderData.orderId,
+            isMock: true
+          });
+          const finalOrder = verifyRes.data.data;
+          setReceipt({
+            vendorName: vendor.name,
+            items: [...cart],
+            totalAmount,
+            date: new Date(finalOrder.updatedAt).toLocaleString(),
+            transactionId: finalOrder.razorpayOrderId
+          });
+          setCart([]);
+        } catch (verifyErr) {
+          alert("Mock Simulation Failed");
+        }
+        setIsProcessing(false);
+        return;
+      }
+      
+      const options = {
+        key: orderData.razorpayKeyId,
+        amount: orderData.amount,
+        currency: orderData.currency,
+        name: orderData.vendorName,
+        description: "VendorConnect Digital Order",
+        order_id: orderData.orderId,
+        handler: async function (response) {
+          try {
+            const verifyRes = await api.post('/api/payment/verify', {
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature
+            });
+            const finalOrder = verifyRes.data.data;
+            setReceipt({
+              vendorName: vendor.name,
+              items: [...cart],
+              totalAmount,
+              date: new Date(finalOrder.updatedAt).toLocaleString(),
+              transactionId: finalOrder.razorpayOrderId
+            });
+            setCart([]);
+          } catch (verifyErr) {
+            alert(verifyErr.response?.data?.error || "Payment signature failed verification.");
+          }
+        },
+        prefill: {
+          name: "Customer",
+          contact: "9999999999"
+        },
+        theme: {
+          color: "#FF6B35"
+        }
+      };
+
+      const rzp = new window.Razorpay(options);
+      rzp.on('payment.failed', function (response){
+        alert("Payment Failed: " + response.error.description);
+      });
+      rzp.open();
+    } catch (err) {
+      alert(err.response?.data?.error || "Failed to initiate Razorpay checkout");
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   const openRoute = () => {
@@ -131,7 +204,7 @@ export default function ShopPage() {
   // ──────────────────────────────────────────────────────────────────────────
 
   if (loading) return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-background">
+    <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50">
       <div className="relative mb-5">
         <div className="h-16 w-16 rounded-full border-4 border-primary-100 border-t-primary-500 animate-spin" />
         <div className="absolute inset-0 flex items-center justify-center">
@@ -143,7 +216,7 @@ export default function ShopPage() {
   );
 
   if (!vendor) return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-background p-6">
+    <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50 p-6">
       <div className="w-24 h-24 bg-red-50 rounded-full flex items-center justify-center mb-6">
         <Store size={40} className="text-red-300" />
       </div>
@@ -153,13 +226,10 @@ export default function ShopPage() {
   );
 
   return (
-    <div className="min-h-screen bg-background pb-28 page-enter">
+    <div className="min-h-screen bg-gray-50 pb-28 page-enter">
 
       {/* ── HERO BANNER ────────────────────────────────────────────────────── */}
-      <div
-        className="relative text-white overflow-hidden"
-        style={{ background: 'linear-gradient(135deg, #0F4C75 0%, #09314E 100%)' }}
-      >
+      <div className="relative text-white overflow-hidden bg-gradient-to-r from-primary-600 to-primary-500">
         {/* Decorative */}
         <div className="absolute inset-0 pointer-events-none overflow-hidden">
           <div className="absolute -top-24 -right-12 w-72 h-72 bg-primary-500/10 rounded-full blur-2xl" />
@@ -179,20 +249,20 @@ export default function ShopPage() {
               {vendor.isOpen ? <><Clock size={12} /> Open Now</> : <><XCircle size={12} /> Closed</>}
             </div>
             {vendor.avgRating > 0 && (
-              <div className="flex items-center gap-1.5 bg-white/10 backdrop-blur px-4 py-1.5 rounded-full border border-white/15">
+              <div className="flex items-center gap-1.5 bg-white text-primary-500 font-bold px-4 py-1.5 rounded-full shadow-sm relative z-20">
                 <div className="flex items-center gap-0.5">
                   {[1,2,3,4,5].map((star) => (
                     <svg key={star} className={`w-3.5 h-3.5 ${
                       star <= Math.round(vendor.avgRating)
                         ? 'text-yellow-400 fill-yellow-400'
-                        : 'text-white/20 fill-white/20'
+                        : 'text-gray-200 fill-gray-200'
                     }`} viewBox="0 0 20 20">
                       <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
                     </svg>
                   ))}
                 </div>
                 <span className="font-heading font-bold text-sm ml-1">{Number(vendor.avgRating).toFixed(1)}</span>
-                <span className="text-white/70 text-xs">({vendor.totalReviews || vendor.reviews?.length || 0} reviews)</span>
+                <span className="text-primary-400 text-xs font-normal">({vendor.totalReviews || vendor.reviews?.length || 0} reviews)</span>
               </div>
             )}
           </div>
@@ -200,27 +270,27 @@ export default function ShopPage() {
           {/* Shop info */}
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8">
             <div>
-              <h1 className="font-heading text-4xl md:text-5xl lg:text-6xl font-black tracking-tight mb-3 leading-tight">
-                {vendor.name}
+              <h1 className="font-heading text-4xl md:text-5xl lg:text-6xl font-black tracking-tight mb-3 leading-tight text-white">
+                {vendor?.name?.length > 2 ? vendor.name : (vendor?.name ? vendor.name + ' (Setup pending)' : 'Shop Name')}
               </h1>
-              <p className="text-navy-200 flex items-center gap-2 mb-5 text-sm md:text-base">
-                <MapPin size={16} className="text-primary-400" /> {vendor.city}, {vendor.state}
+              <p className="text-white/80 flex items-center gap-2 mb-5 text-sm md:text-base">
+                <MapPin size={16} className="text-white" /> {vendor.city}, {vendor.state}
               </p>
               <div className="flex flex-wrap gap-3">
-                <div className="flex items-center gap-2 bg-white/10 backdrop-blur px-4 py-2 rounded-xl border border-white/10 text-sm">
-                  <Phone size={15} className="text-white/60" />
+                <div className="flex items-center gap-2 bg-white/20 text-white rounded-full px-4 py-1.5 text-sm backdrop-blur-sm">
+                  <Phone size={15} className="text-white" />
                   <span className="font-semibold">{vendor.phone}</span>
                 </div>
-                <div className="flex items-center gap-2 bg-white/10 backdrop-blur px-4 py-2 rounded-xl border border-white/10 text-sm">
+                <div className="flex items-center gap-2 bg-white/20 text-white rounded-full px-4 py-1.5 text-sm backdrop-blur-sm">
                   <span className="text-lg leading-none">{getCategoryEmoji(vendor.category)}</span>
-                  <span className="font-semibold capitalize text-primary-300">{vendor.category}</span>
+                  <span className="font-semibold capitalize text-white">{vendor.category}</span>
                 </div>
-                <div className="flex items-center gap-2 bg-white/10 backdrop-blur px-4 py-2 rounded-xl border border-white/10 text-sm">
-                  <ShoppingBag size={15} className="text-white/60" />
+                <div className="flex items-center gap-2 bg-white/20 text-white rounded-full px-4 py-1.5 text-sm backdrop-blur-sm">
+                  <ShoppingBag size={15} className="text-white" />
                   <span className="font-semibold">{vendor.totalOrders || 0} Orders</span>
                 </div>
                 {vendor.reviews?.length > 0 && (
-                  <div className="flex items-center gap-1.5 bg-green-500/20 backdrop-blur px-4 py-2 rounded-xl border border-green-400/30 text-green-300 text-sm font-bold">
+                  <div className="flex items-center gap-1.5 bg-green-500/20 backdrop-blur-sm px-4 py-1.5 rounded-full border border-green-400/30 text-green-100 text-sm font-bold">
                     <CheckCircle size={15} /> Verified
                   </div>
                 )}
@@ -229,7 +299,7 @@ export default function ShopPage() {
 
             <button
               onClick={openRoute}
-              className="flex items-center justify-center gap-2 bg-white text-navy-500 px-8 py-4 rounded-xl font-heading font-bold hover:bg-gray-50 active:scale-95 transition-all shadow-lg lg:flex-shrink-0"
+              className="flex items-center justify-center gap-2 bg-white text-primary-500 px-8 py-4 rounded-2xl font-heading font-bold hover:bg-gray-50 active:scale-95 transition-all shadow-xl lg:flex-shrink-0"
             >
               <Map size={20} />
               Navigate to Shop
@@ -248,7 +318,7 @@ export default function ShopPage() {
             {/* Menu */}
             <div>
               <div className="flex items-center justify-between mb-6">
-                <h2 className="font-heading text-2xl font-black text-navy-500">Live Menu</h2>
+                <h2 className="font-heading text-2xl font-black text-primary-500">Live Menu</h2>
                 <span className="badge bg-navy-50 text-navy-500 border border-navy-100">
                   {vendor.menuItems?.length || 0} Items
                 </span>
@@ -265,7 +335,7 @@ export default function ShopPage() {
                   {vendor.menuItems.map((item) => {
                     const inCart = cart.find(c => c._id === item._id);
                     return (
-                      <div key={item._id} className="bg-white rounded-2xl border border-border shadow-soft hover:shadow-card hover:-translate-y-0.5 transition-all duration-200 overflow-hidden group flex flex-col">
+                      <div key={item._id} className="bg-white rounded-2xl border border-border shadow-soft hover:shadow-card hover:-translate-y-0.5 hover:border-primary-200 transition-all duration-200 overflow-hidden group flex flex-col">
                         {/* Image */}
                         <div className="relative h-44 overflow-hidden bg-gray-50">
                           <img
@@ -303,7 +373,7 @@ export default function ShopPage() {
                                 </div>
                               ) : (
                                 <button onClick={() => addToCart(item)}
-                                  className="text-sm font-bold px-5 py-2.5 rounded-xl transition-all duration-200 active:scale-95 text-primary-500 border-2 border-primary-200 hover:bg-primary-500 hover:text-white hover:border-primary-500 hover:shadow-glow">
+                                  className="text-sm font-bold px-5 py-2.5 rounded-xl transition-all duration-200 active:scale-95 bg-primary-500 text-white hover:bg-primary-600 border-none shadow-glow">
                                   Add
                                 </button>
                               )
@@ -323,7 +393,7 @@ export default function ShopPage() {
 
             {/* Reviews */}
             <div className="bg-white rounded-2xl border border-border shadow-soft p-6 md:p-8">
-              <h2 className="font-heading text-2xl font-black text-navy-500 mb-6">Customer Reviews</h2>
+              <h2 className="font-heading text-2xl font-black text-primary-500 mb-6">Customer Reviews</h2>
 
               {/* Review form */}
               <form onSubmit={submitReview} className="mb-8 bg-gray-50 rounded-xl p-5 border border-border">
@@ -357,8 +427,7 @@ export default function ShopPage() {
                     <button
                       type="submit"
                       disabled={submittingReview}
-                      className="flex items-center justify-center gap-2 text-white px-6 py-3 rounded-xl font-bold text-sm active:scale-95 disabled:opacity-50 transition-all sm:w-auto w-full"
-                      style={{ background: 'linear-gradient(135deg,#FF6B35,#E55A2B)', boxShadow: '0 4px 12px rgba(255,107,53,0.25)' }}
+                      className="flex items-center justify-center gap-2 text-white px-6 py-3 rounded-xl font-bold text-sm active:scale-95 disabled:opacity-50 transition-all sm:w-auto w-full bg-primary-500 hover:bg-primary-600 shadow-glow"
                     >
                       {submittingReview ? <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" /> : <><Send size={16} /> Submit</>}
                     </button>
@@ -418,8 +487,7 @@ export default function ShopPage() {
 
                   <div className="space-y-3">
                     <button onClick={() => window.print()}
-                      className="w-full py-3.5 rounded-xl font-bold text-white flex items-center justify-center gap-2 transition-all active:scale-95"
-                      style={{ background: 'linear-gradient(135deg,#0F4C75,#09314E)' }}>
+                      className="w-full py-3.5 rounded-xl font-bold text-white flex items-center justify-center gap-2 transition-all active:scale-95 bg-primary-500 hover:bg-primary-600 shadow-glow">
                       <Download size={17} /> Download Receipt
                     </button>
                     <button onClick={() => setReceipt(null)}
@@ -429,46 +497,10 @@ export default function ShopPage() {
                   </div>
                 </div>
 
-              ) : showQR ? (
-                <div className="p-6 text-center animate-fade-in">
-                  <h3 className="font-heading font-black text-2xl text-navy-500 mb-1">Scan to Pay</h3>
-                  <p className="text-text-secondary text-sm mb-6">Use PhonePe, GPay, or Paytm</p>
-
-                  <div className="bg-white p-5 rounded-2xl border-2 border-primary-100 shadow-glow inline-block mb-6 relative">
-                    <QRCodeSVG
-                      value={`upi://pay?pa=${vendor.upiId}&pn=${encodeURIComponent(vendor.name)}&cu=INR&am=${totalAmount}`}
-                      size={190} includeMargin={false} level="H"
-                    />
-                    <div className="absolute -top-2 -right-2">
-                      <span className="bg-green-500 text-white text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-wider shadow-lg border-2 border-white">
-                        Exact Amount
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between bg-gray-50 rounded-xl p-4 mb-6 border border-border">
-                    <span className="font-bold text-text-secondary">Amount Due</span>
-                    <span className="font-black text-primary-500 text-2xl">₹{totalAmount}</span>
-                  </div>
-
-                  <div className="space-y-3">
-                    <button onClick={handlePaymentComplete}
-                      className="w-full py-4 rounded-xl font-heading font-bold text-white flex items-center justify-center gap-2 transition-all active:scale-95"
-                      style={{ background: 'linear-gradient(135deg,#22C55E,#16A34A)', boxShadow: '0 4px 15px rgba(34,197,94,0.3)' }}>
-                      <Check size={20} /> Payment Done
-                    </button>
-                    <button onClick={() => setShowQR(false)}
-                      className="w-full py-3 text-sm font-bold text-text-secondary hover:bg-gray-50 rounded-xl transition-colors">
-                      ← Cancel / Edit Cart
-                    </button>
-                  </div>
-                </div>
-
               ) : (
                 <div className="flex flex-col">
                   {/* Cart header */}
-                  <div className="flex items-center justify-between px-5 py-4 border-b border-border"
-                    style={{ background: 'linear-gradient(135deg,#0F4C75,#09314E)' }}>
+                  <div className="flex items-center justify-between px-5 py-4 border-b border-primary-600 bg-primary-500">
                     <h3 className="font-heading font-bold text-white text-lg">Your Basket</h3>
                     {cart.length > 0 && (
                       <span className="bg-primary-500 text-white text-xs font-black px-2.5 py-1 rounded-full shadow-glow">
@@ -525,10 +557,10 @@ export default function ShopPage() {
                         </div>
 
                         {vendor.upiId ? (
-                          <button onClick={() => setShowQR(true)}
-                            className="w-full py-4 rounded-xl font-heading font-bold text-white text-lg flex items-center justify-center gap-2 active:scale-95 transition-all"
+                          <button onClick={handleCheckoutInit} disabled={isProcessing}
+                            className="w-full py-4 rounded-xl font-heading font-bold text-white text-lg flex items-center justify-center gap-2 active:scale-95 transition-all disabled:opacity-50"
                             style={{ background: 'linear-gradient(135deg,#FF6B35,#E55A2B)', boxShadow: '0 4px 15px rgba(255,107,53,0.35)' }}>
-                            Checkout via UPI <ArrowRight size={20} />
+                            {isProcessing ? 'Processing...' : 'Secure Checkout'} {isProcessing ? null : <ArrowRight size={20} />}
                           </button>
                         ) : (
                           <button disabled className="w-full py-4 rounded-xl font-bold text-text-muted bg-gray-100 cursor-not-allowed">
